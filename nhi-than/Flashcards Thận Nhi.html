@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .perspective-1000 { perspective: 1000px; }
+    .preserve-3d { transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .card-scroll::-webkit-scrollbar { width: 5px; }
+    .card-scroll::-webkit-scrollbar-thumb { background: var(--card-border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2.5 select-none">
+    <!-- Topic Filter & Stats Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+      <div id="filters" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="stats" class="font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+        <button id="btn-shuffle" title="Xáo trộn thẻ" class="px-2 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--foreground)] transition cursor-pointer">
+          Xáo trộn
+        </button>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="w-full h-1.5 rounded-full bg-[var(--card-border)] overflow-hidden">
+      <div id="progress-bar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+    </div>
+
+    <!-- 3D Flashcard Container -->
+    <div id="card-wrapper" class="perspective-1000 w-full h-[250px] cursor-pointer">
+      <div id="card-inner" class="preserve-3d relative w-full h-full">
+        <!-- Front Face -->
+        <div class="backface-hidden absolute inset-0 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 flex flex-col justify-between shadow-sm">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span id="front-badge" class="px-2 py-0.5 rounded-full font-medium border border-[var(--card-border)] text-[var(--primary)]"></span>
+            <span id="front-status" class="text-[var(--muted-foreground)]">Mặt trước • Bấm để lật</span>
+          </div>
+          <div class="my-auto py-2 overflow-y-auto card-scroll max-h-[165px]">
+            <h2 id="front-text" class="text-base font-semibold leading-snug text-[var(--foreground)]"></h2>
+          </div>
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span id="front-source"></span>
+            <span id="card-index" class="font-mono tabular-nums"></span>
+          </div>
+        </div>
+
+        <!-- Back Face -->
+        <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-xl border-2 border-[var(--primary)] bg-[var(--card)] p-4 flex flex-col justify-between shadow-sm">
+          <div class="flex items-center justify-between gap-2 text-xs pb-1.5 border-b border-[var(--card-border)]">
+            <span id="back-badge" class="font-semibold text-[var(--primary)]">Đáp án & Mốc số chuẩn</span>
+            <span class="text-[var(--muted-foreground)]">Bấm để quay lại</span>
+          </div>
+          <div id="back-text" class="my-auto py-2 overflow-y-auto card-scroll max-h-[175px] text-sm leading-relaxed text-[var(--foreground)] space-y-1.5"></div>
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--card-border)]">
+            <span id="back-source"></span>
+            <span id="back-index" class="font-mono tabular-nums"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+      <div class="flex items-center gap-1.5">
+        <button id="btn-prev" class="px-2.5 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium transition cursor-pointer">
+          ← Trước
+        </button>
+        <button id="btn-flip" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium transition cursor-pointer">
+          Lật thẻ (Space)
+        </button>
+        <button id="btn-next" class="px-2.5 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium transition cursor-pointer">
+          Tiếp →
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-xs">
+        <button id="btn-review" class="px-2.5 py-1.5 rounded-lg border border-[var(--warning)] text-[var(--warning)] hover:opacity-80 font-medium transition cursor-pointer">
+          Cần ôn lại
+        </button>
+        <button id="btn-known" class="px-2.5 py-1.5 rounded-lg border border-[var(--success)] text-[var(--success)] hover:opacity-80 font-medium transition cursor-pointer">
+          Đã thuộc ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOPICS = [
+      { id: 'all', label: 'Tất cả (40)' },
+      { id: 'hcth', label: '1. HCTH (10)' },
+      { id: 'ntt', label: '2. Nhiễm trùng tiểu (10)' },
+      { id: 'vctc', label: '3. Viêm cầu thận cấp (10)' },
+      { id: 'aki', label: '4. Tổn thương thận cấp (10)' }
+    ];
+
+    const CARDS = [
+      // === 1. HỘI CHỨNG THẬN HƯ (BS CKII Nguyễn Khoa Bình Minh) ===
+      {
+        id: 1, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slide 3 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Tiêu chuẩn chẩn đoán xác định Hội chứng thận hư ở trẻ em theo bài giảng cập nhật?',
+        a: '<p><b>1) Tiểu đạm ngưỡng thận hư:</b> uPCR ≥ <b>200 mg/mmol</b> (2 g/g) mẫu bất kỳ, HOẶC đạm niệu 24h ≥ <b>1000 mg/m²/ngày</b> (m² da = √(CN×CC/3600)), HOẶC que thử ≥ <b>3+</b> (300–1000 mg/dL).</p><p><b>2) Giảm Albumin máu &lt; 30 g/L</b> (hoặc biểu hiện phù nếu không làm được xét nghiệm Albumin).</p>'
+      },
+      {
+        id: 2, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slide 4 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Phân biệt định nghĩa Đáp ứng hoàn toàn và Đáp ứng một phần trong HCTH?',
+        a: '<p><b>• Đáp ứng hoàn toàn:</b> Nước tiểu đầu tiên buổi sáng uPCR ≤ <b>200 mg/g</b> (20 mg/mmol hoặc 0,2 g/g) HOẶC đạm 24h &lt; <b>100 mg/m²/ngày</b> HOẶC que âm tính/vết <b>3 ngày liên tiếp</b>.</p><p><b>• Đáp ứng một phần:</b> Nước tiểu sáng sớm uPCR <b>&gt; 20 và &lt; 200 mg/mmol</b>, kèm Albumin máu ≥ <b>30 g/L</b>.</p>'
+      },
+      {
+        id: 3, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slide 5 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Mốc thời gian phân biệt Nhạy steroid, Nhạy steroid muộn và Kháng steroid?',
+        a: '<p><b>• Nhạy steroid:</b> Đáp ứng hoàn toàn sau <b>4 tuần</b> dùng Prednisone.</p><p><b>• Nhạy steroid muộn:</b> Đạt lui bệnh hoàn toàn sau <b>4 – 6 tuần</b>.</p><p><b>• Kháng steroid:</b> Không đạt lui bệnh hoàn toàn sau <b>4 tuần</b> điều trị Prednisone liều chuẩn mỗi ngày.</p>'
+      },
+      {
+        id: 4, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slides 5–6 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Định nghĩa Tái phát thường xuyên, Lệ thuộc steroid và Kháng steroid – đa kháng?',
+        a: '<p><b>• Tái phát thường xuyên:</b> ≥ <b>2 đợt</b> trong 6 tháng đầu HOẶC ≥ <b>3 đợt</b> trong 12 tháng bất kỳ.</p><p><b>• Lệ thuộc steroid:</b> 2 lần tái phát liên tiếp khi điều trị Prednisone (liều đầy đủ hoặc giảm liều) hoặc trong vòng <b>14 ngày</b> sau ngưng thuốc.</p><p><b>• Kháng steroid – đa kháng:</b> Không lui bệnh hoàn toàn sau <b>12 tháng</b> dùng 2 thuốc thay thế có cơ chế khác nhau ở liều chuẩn.</p>'
+      },
+      {
+        id: 5, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slide 8 • Lưu đồ BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Lưu đồ tiếp cận HCTH lần đầu (không dấu hiệu ngoài thận, không tiền căn gia đình, không bệnh cảnh không điển hình) theo 3 nhóm tuổi?',
+        a: '<p><b>• &lt; 3 tháng:</b> Xét nghiệm gen + phác đồ thận hư bẩm sinh.</p><p><b>• 3 – 12 tháng:</b> 3 lựa chọn (XN gen / Sinh thiết thận / Prednisone). Nếu gen (-) → Prednisone.</p><p><b>• 1 – 12 tuổi:</b> Điều trị <b>Prednisone</b> ngay.</p><p><b>• &gt; 12 tuổi:</b> 2 lựa chọn (Sinh thiết thận hoặc Prednisone).</p><p><i>(Có dấu hiệu không điển hình: tiểu máu đại thể, C3 giảm, AKI, THA, đau khớp, ban da → Sinh thiết thận ngay).</i></p>'
+      },
+      {
+        id: 6, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slides 9–10 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Phác đồ Prednisone chuẩn cho Thận hư nguyên phát lần đầu và Đợt tái phát?',
+        a: '<p><b>• Lần đầu (2 phác đồ):</b> <b>8 tuần</b> (4w mỗi ngày + 4w cách ngày) hoặc <b>12 tuần</b> (6w + 6w). Tấn công: <b>60 mg/m² hoặc 2 mg/kg/ngày</b> (max 60 mg); Cách ngày: <b>40 mg/m² hoặc 1,5 mg/kg</b> (max 40 mg).</p><p><b>• Tái phát:</b> Uống liều tấn công đến khi khỏi hoàn toàn ít nhất <b>3 ngày</b> → giảm còn <b>40 mg/m² hoặc 1,5 mg/kg</b> cách ngày trong <b>4 tuần</b>.</p>'
+      },
+      {
+        id: 7, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slides 11–14 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Xử trí Tái phát thường xuyên / Lệ thuộc corticoid và bảng liều thuốc thay thế?',
+        a: '<p><b>• Không ngộ độc steroid:</b> Duy trì Prednisone thấp tối ưu <b>0,5 mg/kg/cách ngày</b>.</p><p><b>• Có ngộ độc steroid:</b> Tái phát thường xuyên ưu tiên <b>Cyclophosphamide</b> (2 mg/kg/d × 12w, tích lũy max <b>168 mg/kg</b>, không lặp lại lần 2), <b>Levamisole</b> (2,5 mg/kg cách ngày, max 150 mg). Lệ thuộc ưu tiên <b>CNI</b>, <b>MMF</b> (1200 mg/m²/d), <b>Rituximab</b> (375 mg/m², mục tiêu CD19 &lt; 5/mm³ hoặc &lt; 1%).</p><p><b>• Đáy CNI:</b> Cyclosporine (4–5 mg/kg/d): <b>60–150 ng/ml</b>; Tacrolimus (0,1 mg/kg/d): <b>5–10 ng/ml</b>. Dùng kèm steroid ít nhất 2 tuần đầu.</p>'
+      },
+      {
+        id: 8, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slides 16–17 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Liệt kê 5 chỉ định Sinh thiết thận và 4 chỉ định Xét nghiệm gen trong HCTH?',
+        a: '<p><b>• Sinh thiết thận:</b> (1) Trẻ ≥ 12 tuổi; (2) Kháng corticoid; (3) Nghi thứ phát (tiểu máu đại thể, giảm bổ thể, lupus, viêm mạch); (4) Suy thận khởi phát không do giảm thể tích; (5) Giảm chức năng thận khi đang dùng CNI hoặc dùng CNI kéo dài 2–3 năm.</p><p><b>• Xét nghiệm gen:</b> Kháng corticoid; &lt; 1 tuổi; kèm chậm tăng trưởng/dị tật xương, thần kinh, mắt, thính lực, SD ngoài; tiền căn GĐ kháng corticoid/FSGS.</p>'
+      },
+      {
+        id: 9, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slides 21–24 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Ngưỡng dự phòng kháng đông và phác đồ truyền Albumin + Furosemide khi phù nặng / AKI trước thận?',
+        a: '<p><b>• Kháng đông dự phòng:</b> Tiền căn huyết khối, nguy cơ cao, hoặc <b>Albumin &lt; 20 g/L (2 g/dL)</b>, <b>Fibrinogen &gt; 6 g/L</b>, <b>Antithrombin III &lt; 70%</b>.</p><p><b>• Albumin + Furosemide:</b> Truyền Albumin 20%/25% <b>0,5–1 g/kg/liều</b> trong <b>4–6 giờ</b>, thêm Furosemide <b>1–2 mg/kg TM</b> vào giữa và/hoặc cuối truyền. Phù kháng trị: Spironolactone 1–3 mg/kg/d (max 100 mg).</p><p><b>• Giảm đạm niệu:</b> ACEi/ARB cho thể kháng corticoid (thận trọng nếu eGFR &lt; 30).</p>'
+      },
+      {
+        id: 10, topic: 'hcth', topicName: '1. Hội chứng Thận hư', source: 'Slides 26–27 • BS CKII Nguyễn Khoa Bình Minh',
+        q: 'Quy tắc dinh dưỡng (muối, đạm) và chống chỉ định Chủng ngừa ở trẻ HCTH?',
+        a: '<p><b>• Dinh dưỡng:</b> Giảm muối tối đa <b>2–3 mEq/kg/ngày</b> chỉ khi tái phát phù vừa/nặng (đáp ứng tốt ăn muối bình thường); <b>protein bình thường</b> theo tuổi; tránh nhiều béo/calo khi dùng steroid.</p><p><b>• Chủng ngừa:</b> Hoàn thành vaccine bất hoạt ngay (phế cầu, não mô cầu, Hib, cúm hàng năm). <b>Chống chỉ định vaccine sống</b> khi dùng ƯCMD liều cao hoặc trong <b>6 tháng đầu sau Rituximab</b>.</p>'
+      },
+
+      // === 2. NHIỄM TRÙNG TIỂU ===
+      {
+        id: 11, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Ngưỡng số lượng vi khuẩn cấy nước tiểu dương tính (CFU/mL) theo 4 cách lấy mẫu?',
+        a: '<p><b>• Nước tiểu giữa dòng sạch:</b> ≥ <b>10⁵ CFU/mL</b>.</p><p><b>• Đặt thông tiểu (Catheter):</b> ≥ <b>5 × 10⁴ CFU/mL</b>.</p><p><b>• Chọc hút trên xương mu:</b> Bất kỳ số lượng Gram (-) nào (hoặc ≥ <b>10³ CFU/mL</b>).</p><p><b>• Túi hứng:</b> Tỷ lệ ngoại nhiễm cao (30–60%), <b>chỉ có giá trị loại trừ khi âm tính</b>.</p>'
+      },
+      {
+        id: 12, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Phân biệt lâm sàng và xét nghiệm giữa Viêm đài bể thận cấp (NTT trên) và Viêm bàng quang (NTT dưới)?',
+        a: '<p><b>• NTT trên (Viêm đài bể thận):</b> Sốt cao, lạnh run, đau hông lưng, nôn ói, bú kém; Bạch cầu máu &gt; 15.000/mm³, <b>CRP &gt; 40 mg/L</b>, Procalcitonin &gt; 0,7 ng/mL (nguy cơ cao sẹo thận).</p><p><b>• NTT dưới (Viêm bàng quang):</b> Không sốt, tiểu buốt, tiểu rắt, tiểu lắt nhắt, đau hạ vị; BC và CRP máu không tăng.</p>'
+      },
+      {
+        id: 13, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Định nghĩa và thái độ xử trí đối với Khuẩn niệu không triệu chứng ở trẻ em?',
+        a: '<p><b>• Định nghĩa:</b> Cấy nước tiểu (+) nhưng trẻ <b>không có triệu chứng lâm sàng</b> và <b>bạch cầu niệu âm tính</b>.</p><p><b>• Xử trí:</b> <b>KHÔNG điều trị kháng sinh</b> (trừ một số trường hợp đặc biệt chuẩn bị can thiệp thủ thuật đường niệu xâm lấn).</p>'
+      },
+      {
+        id: 14, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Liều dùng các kháng sinh đường uống điều trị Viêm bàng quang (5 – 7 ngày)?',
+        a: '<p>• <b>Cefixime:</b> 8–10 mg/kg/ngày (1–2 lần, max 400 mg).</p><p>• <b>Cefpodoxime:</b> 10 mg/kg/ngày (2 lần, max 400 mg).</p><p>• <b>Cefuroxime axetil:</b> 20–30 mg/kg/ngày (2 lần).</p><p>• <b>Amoxicillin-clavulanate:</b> 40–50 mg/kg/ngày (2–3 lần).</p><p>• <b>TMP-SMX:</b> 8 mg TMP/kg/ngày (2 lần).</p>'
+      },
+      {
+        id: 15, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Chống chỉ định của Nitrofurantoin và giới hạn chỉ định của Ciprofloxacin trong NTT?',
+        a: '<p><b>• Nitrofurantoin (5–7 mg/kg/ngày):</b> Chống chỉ định ở trẻ <b>&lt; 3 tháng tuổi</b>, <b>thiếu men G6PD</b>, và <b>KHÔNG dùng cho NTT có sốt / Viêm đài bể thận</b> (vì thuốc không đạt nồng độ điều trị trong nhu mô thận).</p><p><b>• Ciprofloxacin (20–40 mg/kg/ngày):</b> Chỉ dùng cho vi khuẩn đa kháng hoặc <i>Pseudomonas aeruginosa</i>.</p>'
+      },
+      {
+        id: 16, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Phác đồ và liều lượng kháng sinh đường tĩnh mạch trong Viêm đài bể thận cấp (7 – 14 ngày)?',
+        a: '<p>• <b>Ceftriaxone:</b> 50–75–100 mg/kg/ngày tiêm TM 1 lần (max 2 g).</p><p>• <b>Cefotaxime:</b> 150 mg/kg/ngày chia 3–4 lần (max 12 g).</p><p>• <b>Ceftazidime:</b> 100–150 mg/kg/ngày chia 3 lần.</p><p>• <b>Gentamicin:</b> 5–7,5 mg/kg/ngày (1 lần/ngày) hoặc <b>Amikacin:</b> 15 mg/kg/ngày (1 lần/ngày).</p>'
+      },
+      {
+        id: 17, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Các chỉ định bắt buộc nhập viện truyền kháng sinh tĩnh mạch ở trẻ bị Nhiễm trùng tiểu?',
+        a: '<p>• Trẻ <b>&lt; 3 tháng tuổi</b>.</p><p>• Có dấu hiệu nhiễm khuẩn huyết, nhiễm độc nặng hoặc sốc.</p><p>• Nôn ói nhiều không uống được thuốc, mất nước.</p><p>• Suy giảm miễn dịch, nghi dị tật tắc nghẽn nặng, hoặc thất bại điều trị uống sau 48 giờ.</p>'
+      },
+      {
+        id: 18, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Chiến lược chẩn đoán hình ảnh sau NTT có sốt: Siêu âm, VCUG và Xạ hình DMSA?',
+        a: '<p><b>• Siêu âm hệ niệu:</b> Bắt buộc cho mọi đợt NTT có sốt lần đầu (tìm ứ nước, dị tật, áp xe).</p><p><b>• VCUG (chụp BQ-NĐ lúc tiểu):</b> Khi siêu âm bất thường, NTT tái phát có sốt, hoặc vi khuẩn không phải <i>E. coli</i> (tìm VUR, van niệu đạo sau).</p><p><b>• Xạ hình DMSA:</b> Đánh giá sẹo thận, chụp <b>sau đợt cấp 4–6 tháng</b>.</p>'
+      },
+      {
+        id: 19, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Phân loại 5 mức độ Trào ngược bàng quang – niệu quản (VUR) trên phim chụp VCUG?',
+        a: '<p><b>• Độ I:</b> Trào ngược chỉ lên niệu quản.</p><p><b>• Độ II:</b> Lên đến đài bể thận, chưa giãn.</p><p><b>• Độ III:</b> Giãn nhẹ–vừa NQ và bể thận, góc đài thận tù nhẹ.</p><p><b>• Độ IV:</b> Giãn vừa, NQ ngoằn ngoèo, còn thấy vết ấn nhú thận.</p><p><b>• Độ V:</b> Giãn rất nặng, NQ xoắn vặn, mất hoàn toàn cấu trúc nhú thận.</p>'
+      },
+      {
+        id: 20, topic: 'ntt', topicName: '2. Nhiễm trùng tiểu', source: '[K]Nhi Khoa Nội',
+        q: 'Liều và thời điểm uống của 3 kháng sinh dự phòng trong VUR nặng / NTT tái phát?',
+        a: '<p>Uống <b>1 lần buổi tối trước ngủ</b> (liều bằng 1/4 – 1/3 liều điều trị):</p><p>• <b>TMP-SMX:</b> 2 mg TMP/kg/ngày.</p><p>• <b>Nitrofurantoin:</b> 1–2 mg/kg/ngày (tránh cho trẻ &lt; 3 tháng).</p><p>• <b>Amoxicillin:</b> 10–15 mg/kg/ngày (ưu tiên trẻ <b>&lt; 2–3 tháng tuổi</b>).</p>'
+      },
+
+      // === 3. VIÊM CẦU THẬN CẤP ===
+      {
+        id: 21, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Thời gian tiềm ẩn (Latent period) từ lúc nhiễm liên cầu nhóm A đến khi khởi phát APSGN?',
+        a: '<p><b>• Sau viêm họng / amidan:</b> <b>1 – 2 tuần</b> (10 – 14 ngày).</p><p><b>• Sau nhiễm trùng da (chốc lở):</b> <b>2 – 4 tuần</b> (thường 3 – 6 tuần).</p>'
+      },
+      {
+        id: 22, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Tam chứng lâm sàng kinh điển của Viêm cầu thận cấp hậu nhiễm liên cầu và tần suất?',
+        a: '<p><b>1) Phù (90%):</b> Phù mặt, quanh mi mắt buổi sáng, mềm trắng ấn lõm.</p><p><b>2) Tiểu máu (100% vi thể, 24–40% đại thể):</b> Màu xá xị/trà đậm, có hồng cầu biến dạng và trụ hồng cầu.</p><p><b>3) Tăng huyết áp (80%):</b> Do ứ muối nước nguyên phát.</p><p><i>(40% đủ tam chứng; 96% có ≥ 2 triệu chứng; thiểu niệu 50%).</i></p>'
+      },
+      {
+        id: 23, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Biến đổi Bổ thể máu và xét nghiệm tìm bằng chứng nhiễm liên cầu trong APSGN?',
+        a: '<p><b>• Bổ thể:</b> <b>C3 và CH50 giảm rất sớm và sâu</b> (&gt; 90% ca); <b>C4 bình thường</b> hoặc giảm nhẹ.</p><p><b>• Kháng thể:</b> <b>ASO</b> tăng (nhạy sau viêm họng); <b>Anti-DNase B</b> và <b>AHase</b> tăng (nhạy sau nhiễm trùng da / chốc).</p>'
+      },
+      {
+        id: 24, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Các mốc thời gian hồi phục tự nhiên thuận lợi của bệnh nhi APSGN?',
+        a: '<p>• <b>Lợi tiểu tự nhiên:</b> Trong vòng 1 tuần (ngày 2–3).</p><p>• <b>Huyết áp về bình thường:</b> 2 – 3 tuần.</p><p>• <b>Creatinine về nền:</b> 3 – 4 tuần.</p><p>• <b>Bổ thể C3 bình thường hóa:</b> <b>6 – 8 tuần</b>.</p><p>• <b>Hết tiểu đạm:</b> &lt; 6 tháng. <b>Hết tiểu máu vi thể:</b> 1 – 2 năm (12–18 tháng).</p>'
+      },
+      {
+        id: 25, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Chỉ định Sinh thiết thận khi vô niệu, suy thận, THA hoặc tiểu máu đại thể kéo dài trong APSGN?',
+        a: '<p>• Vô niệu kéo dài <b>&gt; 48 giờ</b>.</p><p>• Tăng Creatinine / suy thận tiến triển <b>&gt; 2 – 3 tuần</b>.</p><p>• Cao huyết áp kéo dài <b>&gt; 3 – 4 tuần</b>.</p><p>• Tiểu máu đại thể kéo dài <b>&gt; 3 – 4 tuần</b>.</p>'
+      },
+      {
+        id: 26, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Chỉ định Sinh thiết thận dựa trên Bổ thể C3, tiểu đạm và tiểu máu vi thể kéo dài trong APSGN?',
+        a: '<p>• <b>Bổ thể C3 giảm kéo dài &gt; 8 tuần</b> (nghi ngờ MPGN hoặc bệnh cầu thận C3).</p><p>• Tiểu đạm kéo dài <b>&gt; 6 tháng</b> hoặc tiểu đạm ngưỡng thận hư <b>&gt; 1 tháng</b>.</p><p>• Tiểu máu vi thể kéo dài <b>&gt; 18 – 24 tháng</b>.</p>'
+      },
+      {
+        id: 27, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Nguyên tắc hạn chế muối và tính lượng dịch nhập hàng ngày cho trẻ APSGN đang phù/thiểu niệu?',
+        a: '<p><b>• Chế độ ăn:</b> Hạn chế muối (1–2 g/ngày), nghỉ ngơi tại giường giai đoạn cấp.</p><p><b>• Tổng dịch nhập/ngày</b> = Lượng nước tiểu ngày hôm trước + Nước mất không nhận biết (<b>300–400 mL/m² da/ngày</b> hoặc 30–40 mL/kg/ngày).</p>'
+      },
+      {
+        id: 28, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Phác đồ thuốc lợi tiểu và xử trí Cơn tăng huyết áp cấp cứu trong APSGN?',
+        a: '<p><b>• Lợi tiểu:</b> Furosemide <b>1–2 mg/kg/lần</b> (uống hoặc TM).</p><p><b>• THA nhẹ–vừa:</b> Amlodipine hoặc Nifedipine tác dụng chậm.</p><p><b>• Cơn THA cấp cứu (bệnh não THA):</b> Truyền TM <b>Nicardipine (0,5–5 mcg/kg/phút)</b> + Furosemide TM + chống co giật. Tránh hạ áp đột ngột bằng thuốc ngậm dưới lưỡi.</p>'
+      },
+      {
+        id: 29, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: '3 biến chứng cấp đe dọa tính mạng cần theo dõi sát nhất ở bệnh nhân APSGN?',
+        a: '<p><b>1) Quá tải tuần hoàn / Phù phổi cấp:</b> Thở nhanh, ran ẩm 2 đáy, TM cổ nổi, gan to.</p><p><b>2) Bệnh não do tăng huyết áp:</b> Đau đầu dữ dội, nôn vọt, nhìn đôi, lơ mơ, co giật.</p><p><b>3) Tổn thương thận cấp nặng:</b> Vô niệu, toan máu, tăng Kali máu nguy hiểm.</p>'
+      },
+      {
+        id: 30, topic: 'vctc', topicName: '3. Viêm cầu thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Liều lượng và ý nghĩa thực sự của Kháng sinh trong điều trị APSGN?',
+        a: '<p><b>• Thuốc:</b> <b>Penicillin V</b> 100.000 UI/kg/ngày uống 10 ngày (dị ứng dùng <b>Erythromycin</b> 30–50 mg/kg/ngày × 10 ngày, hoặc Amoxicillin / 1 liều Benzathine Penicillin G TB).</p><p><b>• Ý nghĩa:</b> Không làm thay đổi diễn tiến viêm cầu thận, nhưng diệt sạch liên cầu còn sót để <b>ngăn lây lan chủng sinh thận</b> trong cộng đồng.</p>'
+      },
+
+      // === 4. TỔN THƯƠNG THẬN CẤP (AKI) ===
+      {
+        id: 31, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội • KDIGO',
+        q: '3 tiêu chuẩn chẩn đoán xác định Tổn thương thận cấp (AKI) theo KDIGO?',
+        a: '<p>Chỉ cần thỏa ít nhất 1 trong 3 tiêu chuẩn:</p><p><b>1)</b> Creatinine máu (SCr) tăng <b>≥ 0,3 mg/dL (≥ 26,5 μmol/L)</b> trong vòng <b>48 giờ</b>.</p><p><b>2)</b> SCr tăng <b>≥ 1,5 lần</b> giá trị nền trong vòng <b>7 ngày</b>.</p><p><b>3)</b> Thể tích nước tiểu <b>&lt; 0,5 mL/kg/giờ</b> liên tục trong <b>6 giờ</b>.</p>'
+      },
+      {
+        id: 32, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Công thức eGFR Schwartz cải biên và quy ước Thiểu niệu / Vô niệu ở trẻ em?',
+        a: '<p><b>• eGFR Schwartz (2009):</b> <b>(0,413 × Chiều cao cm) / SCr (mg/dL)</b> <i>(nếu SCr tính bằng μmol/L, nhân tử số thêm 88,4)</i>.</p><p><b>• Thiểu niệu:</b> &lt; 1 mL/kg/h (trẻ nhỏ) hoặc &lt; 0,5 mL/kg/h (trẻ lớn).</p><p><b>• Vô niệu:</b> &lt; 0,3 mL/kg/h (hoặc &lt; 0,5 mL/kg/h tùy quy ước).</p>'
+      },
+      {
+        id: 33, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội • pRIFLE / KDIGO',
+        q: 'Phân độ giai đoạn Risk (GĐ 1), Injury (GĐ 2) và Failure (GĐ 3) trong AKI?',
+        a: '<p><b>• Risk (GĐ 1):</b> eGFR giảm 25% hoặc SCr tăng 1,5–1,9x; NT &lt; 0,5 mL/kg/h × 8h (KDIGO 6–12h).</p><p><b>• Injury (GĐ 2):</b> eGFR giảm 50% hoặc SCr tăng 2,0–2,9x; NT &lt; 0,5 mL/kg/h × 16h (≥ 12h).</p><p><b>• Failure (GĐ 3):</b> eGFR giảm ≥ 75% hoặc &lt; 35 mL/phút hoặc SCr tăng ≥ 3x / ≥ 4 mg/dL; NT &lt; 0,3 mL/kg/h × 24h hoặc vô niệu ≥ 12h.</p><p><i>(Loss &gt; 4 tuần; End-stage &gt; 3 tháng).</i></p>'
+      },
+      {
+        id: 34, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Các chỉ số nước tiểu phân biệt AKI Trước thận và Hoại tử ống thận cấp (ATN)?',
+        a: '<p><b>• Trước thận:</b> FeNa <b>&lt; 1%</b>, U<sub>Na</sub> <b>&lt; 20 mEq/L</b>, tỷ trọng &gt; 1.020, U<sub>Osm</sub> &gt; 500, BUN/Cr &gt; 20, cặn lắng trong.</p><p><b>• ATN (Tại thận):</b> FeNa <b>&gt; 2%</b>, U<sub>Na</sub> <b>&gt; 40 mEq/L</b>, tỷ trọng ~1.010, U<sub>Osm</sub> &lt; 350, cặn lắng có <b>nhiều trụ hạt nâu sẫm</b>.</p>'
+      },
+      {
+        id: 35, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Cách thực hiện Test dịch truyền và công thức giới hạn dịch khi test dịch âm tính?',
+        a: '<p><b>• Test dịch (khi không quá tải):</b> Truyền TM <b>NaCl 0,9% 10–20 mL/kg</b> trong 20–30 phút (hoặc 1h); nếu do thiếu dịch sẽ có nước tiểu trong 2 giờ.</p><p><b>• Giới hạn dịch nếu test (-):</b> Nước tiểu thực tế + Nước mất không nhận biết (<b>30–40 mL/kg/d</b> hoặc 300–400 mL/m²) + 10% cho mỗi độ sốt &gt; 37,5°C.</p>'
+      },
+      {
+        id: 36, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Liều lượng và quy tắc an toàn của Test thử thách Furosemide trong AKI?',
+        a: '<p><b>• Liều dùng:</b> <b>1–5 mg/kg/liều</b> tiêm TM chậm (tối đa 240 mg hoặc 8 mg/kg/ngày) hoặc truyền liên tục 0,1–1 mg/kg/giờ.</p><p><b>• Quy tắc an toàn:</b> <b>Chỉ dùng khi đã bù đủ thể tích tuần hoàn</b>; <b>ngưng ngay nếu sau 2 liều</b> trẻ vẫn không có nước tiểu.</p>'
+      },
+      {
+        id: 37, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Biến đổi ECG của tăng Kali máu nặng và thuốc tiêm ĐẦU TIÊN khi K+ > 6,0–6,5 mmol/L?',
+        a: '<p><b>• ECG:</b> Sóng T cao nhọn đối xứng → PR kéo dài, mất sóng P → QRS giãn rộng → sóng hình sin → rung thất.</p><p><b>• Bước 1 (Bảo vệ màng tim):</b> <b>Calcium gluconate 10% 0,5–1 mL/kg</b> (100 mg/kg) tiêm TM chậm 5–10 phút dưới monitor (tác dụng trong 1–3 phút, không làm hạ K+ máu).</p>'
+      },
+      {
+        id: 38, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Liều các thuốc đẩy Kali vào tế bào (Bước 2) và đào thải Kali (Bước 3)?',
+        a: '<p><b>• Đẩy vào tế bào:</b> <b>Glucose 20%/25% 2 mL/kg + Regular Insulin 0,1 UI/kg</b> truyền TM 30 phút; Khí dung <b>Salbutamol 2,5–5 mg</b>; <b>NaHCO₃ 8,4% 1–2 mEq/kg</b> TM chậm (nếu kèm toan nặng).</p><p><b>• Đào thải:</b> <b>Kayexalate 1 g/kg</b> uống hoặc thụt giữ trực tràng; Furosemide (nếu còn NT); Lọc máu cấp cứu.</p>'
+      },
+      {
+        id: 39, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: '5 chỉ định Điều trị thay thế thận cấp (CRRT/Thẩm phân/Chạy thận) theo quy tắc AEIOU?',
+        a: '<p><b>• A (Acidosis):</b> Toan nặng trơ bù kiềm (<b>pH &lt; 7,1</b> hoặc <b>HCO₃⁻ &lt; 10 mEq/L</b>).</p><p><b>• E (Electrolytes):</b> Tăng <b>K+ &gt; 6,5–7,0 mmol/L</b> trơ nội khoa.</p><p><b>• I (Ingestion):</b> Ngộ độc chất lọc được.</p><p><b>• O (Overload):</b> Quá tải dịch <b>&gt; 10–20%</b> trơ lợi tiểu kèm suy hô hấp.</p><p><b>• U (Uremia):</b> BUN &gt; 80–100 mg/dL hoặc viêm màng ngoài tim, rối loạn tri giác, XHTH do urê huyết.</p>'
+      },
+      {
+        id: 40, topic: 'aki', topicName: '4. Tổn thương thận cấp', source: '[K]Nhi Khoa Nội',
+        q: 'Tam chứng Hội chứng tán máu urê huyết cao (HUS) và 2 điều cấm kỵ trong D+ HUS?',
+        a: '<p><b>• Tam chứng:</b> (1) Thiếu máu tán huyết vi mạch (Coombs (-), mảnh vỡ hồng cầu schistocytes); (2) Giảm tiểu cầu; (3) Tổn thương thận cấp.</p><p><b>• 2 Cấm kỵ:</b> (1) <b>Tránh kháng sinh &amp; thuốc cầm tiêu chảy</b> khi nghi <i>E. coli</i> O157:H7; (2) <b>Không truyền tiểu cầu thường quy</b> (làm nặng huyết khối vi mạch).</p>'
+      }
+    ];
+
+    let activeTopic = 'all';
+    let deck = [...CARDS];
+    let idx = 0;
+    let isFlipped = false;
+    const statusMap = {}; // id -> 'known' | 'review'
+
+    const filtersEl = document.getElementById('filters');
+    const statsEl = document.getElementById('stats');
+    const progressEl = document.getElementById('progress-bar');
+    const cardInner = document.getElementById('card-inner');
+    const frontBadge = document.getElementById('front-badge');
+    const frontText = document.getElementById('front-text');
+    const frontSource = document.getElementById('front-source');
+    const frontStatus = document.getElementById('front-status');
+    const cardIndex = document.getElementById('card-index');
+    const backText = document.getElementById('back-text');
+    const backSource = document.getElementById('back-source');
+    const backIndex = document.getElementById('back-index');
+
+    function renderFilters() {
+      filtersEl.innerHTML = TOPICS.map(t => {
+        const active = t.id === activeTopic;
+        return `<button data-topic="${t.id}" class="px-2.5 py-1 rounded-full border transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-medium'
+            : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--card-border)] hover:border-[var(--primary)]'
+        }">${t.label}</button>`;
+      }).join('');
+      filtersEl.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          activeTopic = btn.dataset.topic;
+          deck = activeTopic === 'all' ? [...CARDS] : CARDS.filter(c => c.topic === activeTopic);
+          idx = 0;
+          isFlipped = false;
+          renderFilters();
+          renderCard();
+        };
+      });
+    }
+
+    function renderCard() {
+      if (!deck.length) return;
+      const c = deck[idx];
+      cardInner.classList.toggle('rotate-y-180', isFlipped);
+      frontBadge.textContent = c.topicName;
+      frontText.textContent = c.q;
+      frontSource.textContent = c.source;
+      backText.innerHTML = c.a;
+      backSource.textContent = c.source;
+
+      const pos = `${idx + 1} / ${deck.length}`;
+      cardIndex.textContent = pos;
+      backIndex.textContent = pos;
+
+      const st = statusMap[c.id];
+      if (st === 'known') {
+        frontStatus.textContent = '✓ Đã thuộc • Bấm để lật';
+        frontStatus.style.color = 'var(--success)';
+      } else if (st === 'review') {
+        frontStatus.textContent = '↻ Cần ôn lại • Bấm để lật';
+        frontStatus.style.color = 'var(--warning)';
+      } else {
+        frontStatus.textContent = 'Mặt trước • Bấm để lật';
+        frontStatus.style.color = 'var(--muted-foreground)';
+      }
+
+      const knownCount = deck.filter(item => statusMap[item.id] === 'known').length;
+      const reviewCount = deck.filter(item => statusMap[item.id] === 'review').length;
+      statsEl.textContent = `Thuộc: ${knownCount}/${deck.length}` + (reviewCount ? ` • Ôn lại: ${reviewCount}` : '');
+      progressEl.style.width = `${Math.round(((idx + 1) / deck.length) * 100)}%`;
+    }
+
+    function flip() {
+      isFlipped = !isFlipped;
+      cardInner.classList.toggle('rotate-y-180', isFlipped);
+    }
+
+    function prev() {
+      idx = (idx - 1 + deck.length) % deck.length;
+      isFlipped = false;
+      renderCard();
+    }
+
+    function next() {
+      idx = (idx + 1) % deck.length;
+      isFlipped = false;
+      renderCard();
+    }
+
+    document.getElementById('card-wrapper').onclick = flip;
+    document.getElementById('btn-flip').onclick = flip;
+    document.getElementById('btn-prev').onclick = prev;
+    document.getElementById('btn-next').onclick = next;
+
+    document.getElementById('btn-shuffle').onclick = () => {
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      idx = 0;
+      isFlipped = false;
+      renderCard();
+    };
+
+    document.getElementById('btn-known').onclick = () => {
+      statusMap[deck[idx].id] = 'known';
+      next();
+    };
+
+    document.getElementById('btn-review').onclick = () => {
+      statusMap[deck[idx].id] = 'review';
+      next();
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); flip(); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); prev(); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); next(); }
+    });
+
+    renderFilters();
+    renderCard();
+  </script>
+</body>
+</html>

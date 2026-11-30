@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Sơ Đồ Tư Duy SXHD (QĐ 2760/QĐ-BYT) — Nhi Khoa &amp; Người Lớn</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #273549;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+    --teal: #2dd4bf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    position: sticky; top: 0; z-index: 60;
+    background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border); padding: 12px 16px;
+  }
+  .top-row {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    max-width: 1440px; margin: 0 auto;
+  }
+  .title-wrap h1 { margin: 0; font-size: 1.08rem; color: var(--blue); }
+  .title-wrap p { margin: 2px 0 0; font-size: 0.78rem; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  input[type="search"] {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 11px; border-radius: 8px; min-width: 210px; outline: none; font-size: 0.85rem;
+  }
+  input[type="search"]:focus { border-color: var(--blue); }
+  button {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 11px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+    transition: 0.15s;
+  }
+  button:hover { border-color: var(--blue); color: var(--blue); }
+  button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+
+  .tabs {
+    display: flex; gap: 6px; overflow-x: auto; max-width: 1440px; margin: 10px auto 0; padding-bottom: 2px;
+  }
+  .tab-btn {
+    flex: 0 0 auto; padding: 8px 14px; border-radius: 9px; font-size: 0.84rem;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  }
+  .tab-btn.active {
+    background: #0284c7; border-color: #0284c7; color: #fff;
+  }
+
+  .layout {
+    display: grid; grid-template-columns: 1fr 340px; gap: 16px;
+    max-width: 1440px; margin: 0 auto; padding: 16px 16px 70px;
+  }
+  @media (max-width: 1024px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static !important; }
+    input[type="search"] { width: 100%; min-width: 0; }
+  }
+
+  .tab-panel { display: none; flex-direction: column; gap: 12px; }
+  .tab-panel.active { display: flex; }
+
+  .branch {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .branch.match-hide { display: none; }
+  .branch-header {
+    padding: 13px 15px; cursor: pointer; display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; user-select: none; border-left: 5px solid var(--blue);
+  }
+  .branch-header:hover { background: rgba(255,255,255,0.03); }
+  .branch-title { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 0.96rem; }
+  .badge {
+    font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; font-weight: 700;
+  }
+  .b-blue { border-left-color: var(--blue); } .badge-blue { background: rgba(56,189,248,0.16); color: var(--blue); }
+  .b-green { border-left-color: var(--green); } .badge-green { background: rgba(52,211,153,0.16); color: var(--green); }
+  .b-amber { border-left-color: var(--amber); } .badge-amber { background: rgba(251,191,36,0.16); color: var(--amber); }
+  .b-red { border-left-color: var(--red); } .badge-red { background: rgba(248,113,113,0.18); color: var(--red); }
+  .b-purple { border-left-color: var(--purple); } .badge-purple { background: rgba(192,132,252,0.16); color: var(--purple); }
+  .b-teal { border-left-color: var(--teal); } .badge-teal { background: rgba(45,212,191,0.16); color: var(--teal); }
+
+  .chev { font-size: 0.85rem; color: var(--muted); transition: transform 0.2s; }
+  .branch.open > .branch-header .chev { transform: rotate(90deg); }
+  .branch-body { display: none; padding: 0 15px 15px 20px; border-top: 1px solid var(--border); }
+  .branch.open > .branch-body { display: block; }
+
+  .sub-node { margin-top: 10px; border-left: 2px dashed var(--border); padding-left: 13px; }
+  .sub-header {
+    cursor: pointer; font-weight: 600; font-size: 0.92rem; color: #e2e8f0;
+    padding: 5px 0; display: flex; align-items: center; gap: 7px;
+  }
+  .sub-header:hover { color: var(--blue); }
+  .sub-body { display: none; margin-top: 5px; font-size: 0.88rem; color: #cbd5e1; }
+  .sub-node.open > .sub-body { display: block; }
+  .sub-node.open > .sub-header::before { content: "▾"; color: var(--blue); }
+  .sub-header::before { content: "▸"; color: var(--muted); font-size: 0.8rem; }
+
+  ul, ol { margin: 6px 0; padding-left: 18px; }
+  li { margin-bottom: 4px; }
+  code {
+    background: #0f172a; color: #7dd3fc; padding: 1px 6px; border-radius: 5px;
+    font-family: Consolas, monospace; font-size: 0.85em;
+  }
+  .callout { margin: 10px 0; padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; border-left: 4px solid; }
+  .c-warn { background: rgba(251,191,36,0.1); border-color: var(--amber); color: #fde68a; }
+  .c-danger { background: rgba(248,113,113,0.12); border-color: var(--red); color: #fecaca; }
+
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.83rem;
+    background: #0f172a; border-radius: 8px; overflow: hidden;
+  }
+  th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #1e293b; color: var(--blue); font-weight: 700; }
+
+  .sidebar { position: sticky; top: 112px; height: fit-content; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 0.95rem; color: var(--teal); }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 3px; }
+  .field input, .field select {
+    width: 100%; background: #0f172a; border: 1px solid var(--border); color: var(--text);
+    padding: 7px 9px; border-radius: 7px; font-size: 0.86rem;
+  }
+  .calc-out {
+    background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; font-size: 0.83rem; margin-top: 8px;
+  }
+  .calc-out div { margin-bottom: 4px; }
+  .hl { color: var(--amber); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top-row">
+    <div class="title-wrap">
+      <h1>🧠 SƠ ĐỒ TƯ DUY SXHD — QĐ 2760/QĐ-BYT (2023)</h1>
+      <p>Thực chiến Y6: BV Nhi Đồng 1 &amp; 2 • BV Bệnh Nhiệt đới • ĐHYD TP.HCM</p>
+    </div>
+    <div class="controls">
+      <input type="search" id="searchBox" placeholder="🔍 Tìm nhanh trong tab (NAC, Dextran, 7,5...)" />
+      <button class="primary" onclick="toggleAll(true)">Mở tất cả</button>
+      <button onclick="toggleAll(false)">Thu gọn</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tab1', this)">1. Nhi khoa (&lt; 16t) — 70%</button>
+    <button class="tab-btn" onclick="switchTab('tab2', this)">2. Người lớn (≥ 16t) — 20%</button>
+    <button class="tab-btn" onclick="switchTab('tab3', this)">3. So sánh &amp; Cập nhật 2760 — 10%</button>
+  </div>
+</header>
+
+<div class="layout">
+  <main>
+    <!-- ================= TAB 1: NHI KHOA ================= -->
+    <div id="tab1" class="tab-panel active">
+      <section class="branch open">
+        <div class="branch-header b-blue" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-blue">1</span> Đại cương &amp; Sinh lý bệnh</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Virus Dengue:</strong> 4 type (<code>DEN-1..4</code>), muỗi <em>Aedes aegypti</em>.</li>
+            <li><strong>Cốt lõi — Tăng tính thấm thành mạch:</strong> Tái nhiễm khác type (ADE) → bão cytokine → thoát huyết tương (màng phổi, màng bụng, mô kẽ) → <strong>cô đặc máu (Hct tăng)</strong> → <strong>Sốc giảm thể tích</strong>.</li>
+            <li><strong>Rối loạn đông máu:</strong> Giảm tiểu cầu, tiêu thụ yếu tố đông máu (DIC), tổn thương gan → xuất huyết.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="branch">
+        <div class="branch-header b-blue" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-blue">2</span> 3 Giai đoạn, CLS theo ngày &amp; CĐPB</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <div class="table-wrap">
+            <table>
+              <tr><th>Giai đoạn</th><th>Ngày</th><th>Lâm sàng</th><th>CLS &amp; Bẫy</th></tr>
+              <tr><td><strong>1. Sốt</strong></td><td>N1–3</td><td>Sốt cao 39–40°C, đau đầu/hốc mắt/cơ, dây thắt (+), co giật do sốt cao.</td><td><code>NS1Ag (+)</code> (N1–5); Hct bình thường, BC giảm.</td></tr>
+              <tr><td><strong>2. Nguy hiểm</strong></td><td>N3–7</td><td><strong>Giảm/hết sốt</strong> nhưng thoát huyết tương đỉnh điểm (24–48h): đau bụng gan, nôn nhiều, TDMP/bụng, sốc, XH nặng.</td><td><code>Hct tăng ≥ 20%</code> nền; <code>PLT &lt; 100.000/mm³</code>; AST/ALT tăng; <code>IgM (+)</code> từ N5.</td></tr>
+              <tr><td><strong>3. Hồi phục</strong></td><td>Sau N7</td><td>Tỉnh, thèm ăn, tiểu nhiều, nhịp tim chậm, <strong>ban "đảo trắng trên nền đỏ"</strong>.</td><td>Tái hấp thu dịch → Hct giảm; PLT tăng (&gt;50.000). <strong>Cấm truyền dịch tiếp!</strong></td></tr>
+            </table>
+          </div>
+          <div class="callout c-warn">⚠️ <strong>Bẫy hết sốt:</strong> Hết sốt ngày 4–5 KHÔNG phải khỏi bệnh mà là lúc dễ vào sốc nhất!</div>
+          <p><strong>CĐPB:</strong> Cúm, Sởi (hạt Koplik), Tay chân miệng, Nhiễm khuẩn huyết/Sốc NK (CRP/PCT cao), Viêm ruột thừa/Lồng ruột, Kawasaki, ITP.</p>
+        </div>
+      </section>
+
+      <section class="branch open">
+        <div class="branch-header b-amber" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-amber">3</span> Phân độ &amp; Checklist 6 điểm khám sốc tại giường</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <div class="sub-node open">
+            <div class="sub-header" onclick="toggleSub(this)">Checklist 2 phút nhận diện sớm Sốc &amp; DHCB</div>
+            <div class="sub-body">
+              <ul>
+                <li><strong>1. Tri giác:</strong> Vật vã, kích thích, lừ đừ, li bì?</li>
+                <li><strong>2. Đầu chi:</strong> Mát/lạnh, ẩm, da nổi bông?</li>
+                <li><strong>3. CRT:</strong> <code>&gt; 2 giây</code>.</li>
+                <li><strong>4. Mạch:</strong> Nhanh theo tuổi, biên độ nhỏ/yếu/bằng 0?</li>
+                <li><strong>5. Huyết áp:</strong> Kẹp (<code>HATT−HATTr ≤ 20 mmHg</code>) = Sốc còn bù. Tụt (<code>&lt;10t: &lt;70+2×tuổi</code>; <code>≥10t: &lt;90 mmHg</code>) hoặc hiệu áp <code>≤ 10 mmHg</code> = Sốc nặng.</li>
+                <li><strong>6. Nước tiểu:</strong> <code>&lt; 0,5 mL/kg/giờ</code> (hoặc không tiểu &gt; 6h).</li>
+              </ul>
+              <div class="callout c-danger">🚨 <strong>Cập nhật 2760/QĐ-BYT:</strong> DHCB + chi lạnh ẩm + mạch nhanh + <strong>hiệu áp ≤ 25 mmHg</strong> + lừ đừ/vật vã → <strong>xử trí ngay như Sốc SXHD</strong>!</div>
+            </div>
+          </div>
+          <div class="sub-node">
+            <div class="sub-header" onclick="toggleSub(this)">3 mức độ &amp; Tiêu chuẩn nhập viện</div>
+            <div class="sub-body">
+              <ul>
+                <li><strong>SXHD:</strong> Ngoại trú (nhập viện nếu nhũ nhi &lt; 12 tháng, béo phì, bệnh nền, nhà xa).</li>
+                <li><strong>SXHD có DHCB:</strong> Vật vã/lừ đừ, đau bụng gan, gan to &gt; 2cm, nôn <code>≥ 3 lần/h</code> hoặc <code>≥ 4 lần/6h</code>, XH niêm mạc, tiểu ít, Hct tăng + PLT giảm nhanh → <strong>Nhập viện</strong>.</li>
+                <li><strong>SXHD nặng:</strong> Sốc / ứ dịch suy hô hấp; XH nặng; Suy tạng (<code>AST/ALT ≥ 1000 U/L</code>, AKI, não, viêm cơ tim) → <strong>PICU</strong>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="branch">
+        <div class="branch-header b-green" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-green">4</span> Ngoại trú &amp; Cân nặng hiệu chỉnh (Trẻ béo phì)</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Ngoại trú:</strong> Paracetamol <code>10–15 mg/kg/lần</code> mỗi 4–6h (<code>≤ 60 mg/kg/ngày</code>). <strong>Cấm Aspirin, Ibuprofen</strong>, tiêm bắp, cạo gió. Uống Oresol/nước trái cây (tránh màu đỏ/nâu/đen), tái khám mỗi ngày.</li>
+            <li><strong>Béo phì (Phụ lục 9):</strong> Dùng <strong>Cân nặng hiệu chỉnh (CNHC)</strong> = <code>CNLT + 0,4 × (CNTT − CNLT)</code> (tra CNLT theo chiều cao/tuổi/giới WHO).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="branch open">
+        <div class="branch-header b-red" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-red">5</span> Lưu đồ truyền dịch từng giờ &amp; Chống sốc Nhi khoa</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <div class="sub-node open">
+            <div class="sub-header" onclick="toggleSub(this)">Có DHCB (khi không uống được / nôn nhiều / Hct tăng)</div>
+            <div class="sub-body">
+              <p>LR hoặc NaCl 0,9%: <code>6–7 mL/kg/h (1–3h)</code> → <code>5 (2–4h)</code> → <code>3 (2–4h)</code> → <code>1,5 mL/kg/h</code> → Ngưng sau 24–48h.</p>
+            </div>
+          </div>
+          <div class="sub-node open">
+            <div class="sub-header" onclick="toggleSub(this)">Sốc SXHD (Còn bù / HA kẹp) &amp; Sốc nặng</div>
+            <div class="sub-body">
+              <ul>
+                <li><strong>Sốc còn bù (Giờ 1):</strong> LR hoặc NaCl 0,9% <code>20 mL/kg/giờ</code> (1 giờ).</li>
+                <li><strong>Cải thiện:</strong> Giảm <code>10 (1–2h)</code> → <code>7,5 (1–2h)</code> → <code>5 (3–4h)</code> → <code>3 (4–6h)</code> → <code>1,5 mL/kg/h</code> → Ngưng sau 24–48h.</li>
+                <li><strong>Không cải thiện + Hct cao/tăng:</strong> Chuyển <strong>Cao phân tử</strong> (<code>Dextran 40/70</code> hoặc <code>6% HES 200</code>; thay thế <code>6% HES 130</code>) <code>10–20 mL/kg/h</code> (1h) → giảm <code>10 → 7,5 → 5</code> rồi về Tinh thể. <strong>Tổng liều HES ≤ 60 mL/kg</strong>.</li>
+                <li><strong>Không cải thiện + Hct tụt nhanh (&gt;20% hoặc ≤35–40%):</strong> Nghi XH ẩn → Truyền <strong>HCL 5–10 mL/kg</strong>.</li>
+                <li><strong>Sốc nặng (M=0, HA=0):</strong> Bơm TM trực tiếp LR/NaCl 0,9% <code>20 mL/kg trong 15–30 phút</code> (15p nếu M=0, HA=0); chưa đo được HA → bơm <strong>CPT 20 mL/kg/15 phút</strong>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="branch">
+        <div class="branch-header b-teal" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-teal">6</span> Theo dõi tại giường, POCUS &amp; Chế phẩm máu</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Sinh hiệu:</strong> Sốc nặng mỗi <code>15 phút</code>; đang sốc <code>30–60 phút</code>; ổn định <code>2–4 giờ</code>. <strong>Hct:</strong> <code>1–2h</code> (6h đầu) → <code>4–6h</code>. Nước tiểu <code>≥ 0,5 mL/kg/h</code>.</li>
+            <li><strong>Siêu âm POCUS:</strong> TDMP, dịch bụng, dày thành túi mật &gt;3mm, đường kính &amp; độ xẹp <strong>IVC</strong> (xẹp &gt;50%: thiếu dịch; căng ít xẹp + B-line: quá tải).</li>
+            <li><strong>Chế phẩm máu:</strong> HCL <code>5–10 mL/kg</code>; Tiểu cầu khi <code>&lt; 5.000/mm³</code> hoặc <code>&lt; 50.000/mm³</code> + XH nặng/thủ thuật; FFP <code>10–15 mL/kg</code>; Kết tủa lạnh khi Fibrinogen <code>&lt; 1 g/L</code>.</li>
+            <li><strong>Thalassemia:</strong> Truyền HCL sớm giữ Hct <code>25–30%</code>, ưu tiên NaCl 0,9% hoặc Ringer Acetate.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="branch">
+        <div class="branch-header b-red" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-red">7</span> Xử trí Biến chứng: Quá tải dịch, Suy gan cấp (NAC), Thể não</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Quá tải dịch / Phù phổi cấp:</strong> Ngưng dịch, đầu cao, Oxy / <strong>NCPAP</strong> / NKQ; <strong>Furosemide <code>0,5–1 mg/kg/lần</code> TM</strong> khi huyết động ổn.</li>
+            <li><strong>Suy gan cấp (Não gan + INR &gt; 1,5 hoặc MELD ≥ 15):</strong> <strong>NAC TM</strong>: <code>150 mg/kg</code> (1h) → <code>50 mg/kg</code> (4h) → <code>100 mg/kg</code> (16h) → <code>6,25 mg/kg/h</code> (48–72h). Thận trọng G6PD, phản vệ; thất bại → Thay huyết tương / CVVHDF.</li>
+            <li><strong>Thể não:</strong> Chống co giật, đầu cao 30°, chống phù não khi thoát sốc, loại trừ hạ đường huyết/hạ Na+ nặng/XH nội sọ.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="branch">
+        <div class="branch-header b-purple" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-purple">8</span> Góc thực chiến Y6: Vấn đáp lâm sàng</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ol>
+            <li><strong>Thoát sốc:</strong> Tỉnh, mạch chậm/chi ấm/CRT &lt;2s, HA bình thường + hiệu áp &gt;20 mmHg, tiểu ≥ 0,5 mL/kg/h, Hct ổn định.</li>
+            <li><strong>Đang sốc mà Hct tụt nhanh:</strong> Nghi xuất huyết ẩn → Truyền HCL 5–10 mL/kg.</li>
+            <li><strong>PLT 15.000/mm³ không chảy máu:</strong> Không truyền tiểu cầu dự phòng.</li>
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= TAB 2: NGƯỜI LỚN ================= -->
+    <div id="tab2" class="tab-panel">
+      <section class="branch open">
+        <div class="branch-header b-blue" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-blue">1</span> Đặc điểm &amp; Nhóm nguy cơ cao Người lớn (≥ 16t)</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li>Đau cơ/khớp dữ dội hơn, hay gặp rong kinh, <strong>tổn thương gan/suy tạng sớm</strong>.</li>
+            <li><strong>Nhóm nguy cơ cao cần nhập viện/ICU sớm:</strong> Thai phụ (dễ nhầm HELLP/sản giật), người ≥ 60 tuổi, béo phì (<code>BMI ≥ 25</code>), ĐTĐ, THA, suy thận mạn, bệnh gan mạn, dùng chống đông.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="branch open">
+        <div class="branch-header b-green" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-green">2</span> Ngoại trú &amp; Có Dấu hiệu cảnh báo</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Ngoại trú:</strong> Paracetamol <code>10–15 mg/kg/lần</code> (<code>500 mg</code> mỗi 4–6h, <code>≤ 60 mg/kg/ngày</code> hoặc <code>3–4 g/ngày</code>, giảm liều nếu tăng men gan). Cấm Aspirin, Ibuprofen, Corticoid.</li>
+            <li><strong>Có DHCB (Phụ lục 15):</strong> LR / Ringer Acetate / NaCl 0,9%: <code>6 mL/kg/h (1–2h)</code> → <code>3 mL/kg/h (2–4h)</code> → <code>1,5 mL/kg/h (2–4h)</code> → ngưng sau 24–48h.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="branch open">
+        <div class="branch-header b-red" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-red">3</span> Chống sốc Người lớn (Phụ lục 16.1 — QĐ 2760/QĐ-BYT)</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Giờ 1:</strong> LR hoặc NaCl 0,9% <strong><code>15 mL/kg/giờ</code></strong> (Sốc nặng M=0, HA=0: bơm <code>15–20 mL/kg</code> trong 15–30 phút).</li>
+            <li><strong>Cải thiện:</strong> Giảm <code>10 (1–2h)</code> → <code>5 (2–4h)</code> → <code>3 (2–4h)</code> → <code>1,5 mL/kg/h</code> → Ngưng sau 24–48h.</li>
+            <li><strong>Không cải thiện + Hct cao/tăng:</strong> Chuyển <strong>Cao phân tử</strong> <code>10–15 mL/kg/giờ</code> (1h) → cải thiện giảm <code>7,5 → 5 mL/kg/h</code> rồi về Tinh thể.</li>
+            <li><strong>Hct tụt nhanh:</strong> Nghi XH ẩn → Truyền HCL <code>5–10 mL/kg</code> (1–2 ĐV).</li>
+          </ul>
+          <div class="callout c-warn">📌 <strong>BMI ≥ 25 kg/m²:</strong> Dùng CNHC = <code>CNLT + 0,4 × (CNTT − CNLT)</code>. CNLT Nam = <code>50 + 0,91×(cm−152,4)</code>; Nữ = <code>45,5 + 0,91×(cm−152,4)</code>.</div>
+        </div>
+      </section>
+
+      <section class="branch">
+        <div class="branch-header b-amber" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-amber">4</span> Suy tạng, Chế phẩm máu &amp; Quá tải dịch</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ul>
+            <li><strong>Chế phẩm máu:</strong> HCL <code>5–10 mL/kg</code>; Tiểu cầu khi <code>&lt; 5.000/mm³</code> hoặc <code>&lt; 50.000/mm³</code> + XH nặng/thủ thuật; FFP; Kết tủa lạnh (Fibrinogen &lt; 1 g/L).</li>
+            <li><strong>Suy gan cấp:</strong> NAC TM phác đồ 4 bước (<code>150 → 50 → 100 → 6,25 mg/kg/h</code>).</li>
+            <li><strong>Quá tải dịch:</strong> Ngưng dịch, đầu cao, Oxy/NIV/NKQ, <strong>Furosemide <code>20–40 mg</code> TM</strong> khi huyết động ổn.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= TAB 3: SO SÁNH & CẬP NHẬT ================= -->
+    <div id="tab3" class="tab-panel">
+      <section class="branch open">
+        <div class="branch-header b-amber" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-amber">1</span> Đối chiếu trực diện Nhi khoa vs. Người lớn</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <div class="table-wrap">
+            <table>
+              <tr><th>Tiêu chí</th><th>Nhi khoa (&lt; 16 tuổi)</th><th>Người lớn (≥ 16 tuổi)</th></tr>
+              <tr><td><strong>Ngưỡng tụt HA</strong></td><td><code>&lt;10t: &lt;70+2×tuổi</code>; <code>≥10t: &lt;90 mmHg</code></td><td><code>HATT &lt; 90 mmHg</code> (hoặc giảm &gt; 40 mmHg)</td></tr>
+              <tr><td><strong>DHCB + Cận sốc</strong></td><td>Hiệu áp <code>≤ 25 mmHg</code> + chi lạnh/lừ đừ → xử trí như sốc</td><td>Theo dõi mỗi 2–4h, xử trí sốc khi kẹp ≤ 20 mmHg</td></tr>
+              <tr><td><strong>Dịch DHCB</strong></td><td><code>6–7 (1–3h) → 5 → 3 → 1,5 mL/kg/h</code></td><td><code>6 (1–2h) → 3 → 1,5 mL/kg/h</code></td></tr>
+              <tr><td><strong>Sốc giờ đầu</strong></td><td><strong><code>20 mL/kg/giờ</code></strong></td><td><strong><code>15 mL/kg/giờ</code></strong></td></tr>
+              <tr><td><strong>Bậc thang Tinh thể</strong></td><td><code>20 → 10 → <strong>7,5</strong> → 5 → 3 → 1,5</code></td><td><code>15 → 10 → 5 → 3 → 1,5</code></td></tr>
+              <tr><td><strong>Cao phân tử</strong></td><td><code>10–20 mL/kg/h</code> (sốc nặng <code>20 mL/kg</code>/15p)</td><td><code>10–15 mL/kg/h</code></td></tr>
+              <tr><td><strong>Béo phì</strong></td><td>Tra bảng CNLT WHO (Phụ lục 9) → CNHC</td><td><code>BMI ≥ 25</code>: công thức CNLT Nam/Nữ → CNHC</td></tr>
+              <tr><td><strong>Furosemide</strong></td><td><code>0,5–1 mg/kg/lần</code> TM</td><td><code>20–40 mg/lần</code> TM</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="branch open">
+        <div class="branch-header b-blue" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-blue">2</span> Điểm mới cốt lõi QĐ 2760/QĐ-BYT (2023) vs 3705/QĐ-BYT (2019)</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <ol>
+            <li><strong>Cận sốc trẻ em:</strong> DHCB + chi lạnh ẩm + hiệu áp <code>≤ 25 mmHg</code> + lừ đừ → xử trí ngay như sốc.</li>
+            <li><strong>Cân nặng hiệu chỉnh (Phụ lục 9):</strong> Bắt buộc cho trẻ béo phì và người lớn <code>BMI ≥ 25</code>.</li>
+            <li><strong>Thalassemia:</strong> Truyền HCL sớm giữ Hct <code>25–30%</code>, ưu tiên NaCl 0,9% / Ringer Acetate.</li>
+            <li><strong>NAC trong Suy gan cấp:</strong> Tiêu chuẩn <code>Não gan + INR &gt; 1,5</code> hoặc <code>MELD ≥ 15</code>; phác đồ 4 bước TM.</li>
+            <li><strong>Cao phân tử:</strong> Ưu tiên Dextran 40/70 hoặc 6% HES 200; <strong>tổng liều HES ≤ 60 mL/kg</strong>.</li>
+            <li><strong>Người lớn nguy cơ cao:</strong> Thai phụ, ≥ 60 tuổi, béo phì, bệnh nền → nhập viện/ICU sớm.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="branch open">
+        <div class="branch-header b-red" onclick="toggleBranch(this)">
+          <div class="branch-title"><span class="badge badge-red">3</span> 3 Bẫy hay nhầm nhất khi đi trực</div><span class="chev">▶</span>
+        </div>
+        <div class="branch-body">
+          <div class="callout c-danger">⚠️ <strong>Bẫy 1:</strong> Giờ đầu sốc Trẻ em <code>20 mL/kg/h</code> ≠ Người lớn <code>15 mL/kg/h</code>.</div>
+          <div class="callout c-danger">⚠️ <strong>Bẫy 2:</strong> Trẻ em có nấc giảm <code>7,5 mL/kg/h</code>; Người lớn giảm thẳng <code>10 → 5</code>.</div>
+          <div class="callout c-danger">⚠️ <strong>Bẫy 3:</strong> Không truyền Tiểu cầu dự phòng nếu chỉ giảm đơn thuần không kèm XH nặng/thủ thuật (trừ xem xét khi <code>&lt; 5.000/mm³</code>).</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- SIDEBAR BEDSIDE CALCULATOR -->
+  <aside class="sidebar">
+    <div class="card">
+      <h3>🧮 Tính nhanh Dịch truyền &amp; CNHC</h3>
+      <div class="field">
+        <label>Đối tượng</label>
+        <select id="group" onchange="calc()">
+          <option value="ped">Nhi khoa (&lt; 16 tuổi)</option>
+          <option value="adult">Người lớn (≥ 16 tuổi)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Giới tính</label>
+        <select id="sex" onchange="calc()"><option value="M">Nam</option><option value="F">Nữ</option></select>
+      </div>
+      <div class="field">
+        <label>Cân nặng thực tế (kg)</label>
+        <input type="number" id="wt" value="40" min="2" max="180" step="0.5" oninput="calc()" />
+      </div>
+      <div class="field">
+        <label>Chiều cao (cm) — dùng tính CNLT người lớn (hoặc nhập CNLT trẻ em bên dưới)</label>
+        <input type="number" id="ht" value="145" min="45" max="210" step="0.5" oninput="calc()" />
+      </div>
+      <div class="field">
+        <label>CN lý tưởng trẻ em tra bảng WHO (kg) — để 0 nếu dùng CN thực tế / người lớn</label>
+        <input type="number" id="ibwPed" value="30" min="0" max="100" step="0.5" oninput="calc()" />
+      </div>
+      <div class="calc-out" id="calcOut"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+  function switchTab(id, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    applySearch();
+  }
+  function toggleBranch(el) { el.parentElement.classList.toggle('open'); }
+  function toggleSub(el) { el.parentElement.classList.toggle('open'); }
+  function toggleAll(open) {
+    const active = document.querySelector('.tab-panel.active');
+    active.querySelectorAll('.branch, .sub-node').forEach(n => n.classList.toggle('open', open));
+  }
+  function applySearch() {
+    const q = document.getElementById('searchBox').value.trim().toLowerCase();
+    const active = document.querySelector('.tab-panel.active');
+    active.querySelectorAll('.branch').forEach(b => {
+      if (!q) { b.classList.remove('match-hide'); return; }
+      const hit = b.innerText.toLowerCase().includes(q);
+      b.classList.toggle('match-hide', !hit);
+      if (hit) {
+        b.classList.add('open');
+        b.querySelectorAll('.sub-node').forEach(s => s.classList.add('open'));
+      }
+    });
+  }
+  document.getElementById('searchBox').addEventListener('input', applySearch);
+
+  function calc() {
+    const grp = document.getElementById('group').value;
+    const sex = document.getElementById('sex').value;
+    const wt = parseFloat(document.getElementById('wt').value) || 0;
+    const ht = parseFloat(document.getElementById('ht').value) || 0;
+    const ibwPed = parseFloat(document.getElementById('ibwPed').value) || 0;
+
+    let usedWt = wt;
+    let note = 'Dùng cân nặng thực tế';
+
+    if (grp === 'ped') {
+      if (ibwPed > 0 && wt > ibwPed) {
+        usedWt = +(ibwPed + 0.4 * (wt - ibwPed)).toFixed(1);
+        note = `CNHC Nhi = ${ibwPed} + 0,4×(${wt}−${ibwPed}) = <span class="hl">${usedWt} kg</span>`;
+      }
+      document.getElementById('calcOut').innerHTML = `
+        <div>${note}</div>
+        <div>• DHCB (6 mL/kg/h): <span class="hl">${Math.round(usedWt*6)} mL/h</span></div>
+        <div>• Sốc giờ 1 / Sốc nặng (20 mL/kg): <span class="hl">${Math.round(usedWt*20)} mL</span></div>
+        <div>• Bậc thang 10 → 7,5 → 5: <span class="hl">${Math.round(usedWt*10)} → ${Math.round(usedWt*7.5)} → ${Math.round(usedWt*5)} mL/h</span></div>
+        <div>• Tối đa HES (60 mL/kg): <span class="hl">${Math.round(usedWt*60)} mL</span></div>
+      `;
+    } else {
+      const bmi = ht > 0 ? +(wt / Math.pow(ht / 100, 2)).toFixed(1) : 0;
+      if (bmi >= 25 && ht > 0) {
+        const base = sex === 'M' ? 50 : 45.5;
+        const ibw = +(base + 0.91 * (ht - 152.4)).toFixed(1);
+        usedWt = +(ibw + 0.4 * (wt - ibw)).toFixed(1);
+        note = `BMI = ${bmi} (≥25) → CNLT=${ibw} → CNHC = <span class="hl">${usedWt} kg</span>`;
+      } else {
+        note = `BMI = ${bmi} (&lt;25) → Dùng CNTT <span class="hl">${usedWt} kg</span>`;
+      }
+      document.getElementById('calcOut').innerHTML = `
+        <div>${note}</div>
+        <div>• DHCB (6 mL/kg/h): <span class="hl">${Math.round(usedWt*6)} mL/h</span></div>
+        <div>• Sốc giờ 1 Người lớn (15 mL/kg/h): <span class="hl">${Math.round(usedWt*15)} mL/h</span></div>
+        <div>• Bậc thang 10 → 5 → 3: <span class="hl">${Math.round(usedWt*10)} → ${Math.round(usedWt*5)} → ${Math.round(usedWt*3)} mL/h</span></div>
+        <div>• Tối đa HES (60 mL/kg): <span class="hl">${Math.round(usedWt*60)} mL</span></div>
+      `;
+    }
+  }
+  calc();
+</script>
+</body>
+</html>

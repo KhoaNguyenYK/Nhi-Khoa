@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .perspective { perspective: 1000px; }
+    .preserve-3d { transform-style: preserve-3d; transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+    .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2.5 max-w-2xl mx-auto">
+    <!-- Top bar: Category filters & progress -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+      <div id="filters" class="flex flex-wrap gap-1.5"></div>
+      <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] font-mono tabular-nums">
+        <span id="masteredCount" class="text-[var(--success)] font-semibold">0 thuộc</span>
+        <span>•</span>
+        <span id="progressText">1 / 17</span>
+      </div>
+    </div>
+
+    <!-- Flashcard container -->
+    <div class="perspective w-full">
+      <div id="cardInner" onclick="flipCard()" class="preserve-3d relative w-full h-[230px] cursor-pointer select-none">
+        <!-- Front -->
+        <div class="backface-hidden absolute inset-0 rounded-xl bg-[var(--card)] border border-[var(--card-border)] p-4 flex flex-col justify-between shadow-sm hover:border-[var(--primary)] transition-colors">
+          <div class="flex items-center justify-between gap-2">
+            <span id="frontCategory" class="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)]"></span>
+            <span id="cardStatusFront" class="text-xs text-[var(--muted-foreground)]">Chạm để lật ↻</span>
+          </div>
+          <div class="my-auto text-center px-2">
+            <p id="frontText" class="text-base font-semibold leading-snug text-[var(--foreground)]"></p>
+          </div>
+          <div class="text-center text-xs text-[var(--muted-foreground)]">
+            Gợi ý: Tự nhẩm đáp án trước khi xem mặt sau
+          </div>
+        </div>
+
+        <!-- Back -->
+        <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-xl bg-[var(--card)] border border-[var(--primary)] p-4 flex flex-col justify-between shadow-sm overflow-y-auto">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <span id="backCategory" class="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)]">Đáp án chuẩn</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Chạm để quay lại ↺</span>
+          </div>
+          <div id="backText" class="my-auto py-1 text-sm leading-relaxed text-[var(--foreground)] space-y-1"></div>
+          <div id="backPearl" class="shrink-0 text-xs text-[var(--warning)] font-medium pt-1 border-t border-[var(--card-border)]"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex items-center justify-between gap-2 pt-1">
+      <div class="flex items-center gap-1.5">
+        <button onclick="prevCard()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-85 transition-opacity">← Trước</button>
+        <button onclick="nextCard()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-85 transition-opacity">Sau →</button>
+        <button onclick="shuffleCards()" title="Xáo trộn thẻ" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">🔀 Trộn</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="markCard('review')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--warning)] text-[var(--warning)] hover:opacity-85 transition-opacity">Cần ôn lại</button>
+        <button onclick="markCard('mastered')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">✓ Đã thuộc</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ALL_CARDS = [
+      {
+        id: 1, cat: "Định nghĩa & Bệnh sử",
+        q: "Định nghĩa chuẩn 'Tiêu chảy cấp' và 'Đợt tiêu chảy' theo BS. Bùi Bách Đạt?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Tiêu chảy cấp</b> (bắt buộc đủ 2 yếu tố): Tiêu lỏng <b>≥ 3 lần/ngày</b> VÀ diễn tiến <b>&lt; 14 ngày</b>.</li><li><b>Tiêu chảy kéo dài:</b> Diễn tiến ≥ 14 ngày.</li><li><b>Đợt tiêu chảy:</b> Từ ngày đầu tiêu chảy đến ngày mà sau đó có <b>2 ngày phân bình thường</b>.</li></ul>",
+        pearl: "💡 Nhớ đủ cả 2 vế '≥ 3 lần/ngày' VÀ '< 14 ngày'."
+      },
+      {
+        id: 2, cat: "Định nghĩa & Bệnh sử",
+        q: "Khai thác bệnh sử thế nào mới gọi là 'Tiêu nhiều', 'Ói nhiều' và 'Ăn uống kém'?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Tiêu nhiều:</b> Số lần ≥ 8 lần/ngày VÀ số lượng nhiều (trẻ mặc tã phải <b>tính nước ướt tã</b>, không tính phân cái).</li><li><b>Ói nhiều:</b> Ói ≥ 50% lượng vừa nạp, hoặc ói mọi thứ, hoặc ≥ 8 lần/ngày lượng nhiều.</li><li><b>Ăn uống kém:</b> Lượng nạp &lt; 50% so với bình thường.</li></ul>",
+        pearl: "⚠️ Với trẻ mặc tã: Đầy tã hay không phải tính LƯỢNG NƯỚC."
+      },
+      {
+        id: 3, cat: "Định nghĩa & Bệnh sử",
+        q: "Khai thác Tiền căn Nội khoa ở trẻ tiêu chảy cấp bắt buộc phải hỏi đủ 3 điểm cốt lõi nào?",
+        a: "<ol class='list-decimal pl-4 space-y-1'><li>Bệnh hoặc triệu chứng <b>tương tự</b> đợt bệnh này (phân biệt lồng ruột tái phát, dị ứng đạm sữa bò).</li><li><b>Bệnh mạn tính</b> còn tồn tại đến nay.</li><li>Bệnh lý từng mắc <b>bắt buộc phải nhập viện</b>.</li></ol>",
+        pearl: "💡 Đau bụng chỉ khai thác ở trẻ đã biết tự trả lời đau bụng."
+      },
+      {
+        id: 4, cat: "Định nghĩa & Bệnh sử",
+        q: "Phân độ mất nước dựa vào đâu? Dấu hiệu đánh giá Sốc nhanh nhất ở trẻ TCC là gì?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Phân độ mất nước:</b> Dựa hoàn toàn vào <b>KHÁM LÂM SÀNG</b> (Tri giác, Mắt, Khả năng uống, Nếp véo da). Không dùng lời khai sút cân để phân độ.</li><li><b>Đánh giá Sốc nhanh nhất:</b> <b>Mạch và CRT</b> (HA tụt/kẹp và tri giác là dấu hiệu muộn).</li></ul>",
+        pearl: "⚠️ Thở nhanh sâu (Kussmaul) gợi ý biến chứng Toan chuyển hóa."
+      },
+      {
+        id: 5, cat: "Nguyên nhân & Chẩn đoán",
+        q: "Kể tên 5 dấu hiệu nghĩ Tiêu chảy cấp do Vi khuẩn?",
+        a: "<ol class='list-decimal pl-4 space-y-0.5'><li><b>Tiêu nhầy máu</b>.</li><li><b>Tiêu đục như nước vo gạo</b> (nghĩ Tả, không lợn cợn vàng/xanh).</li><li><b>Vẻ mặt nhiễm trùng</b>.</li><li><b>Cơ địa suy dinh dưỡng nặng</b> (tính theo CÂN NẶNG) / SGMD.</li><li><b>Diễn tiến nhanh: NẶNG &lt; 24 giờ</b> (Sốc hoặc Mất nước nặng trong vòng 24h).</li></ol>",
+        pearl: "⚠️ SDD nặng tính theo CÂN NẶNG (liên quan protein, kháng thể), không tính chiều cao."
+      },
+      {
+        id: 6, cat: "Nguyên nhân & Chẩn đoán",
+        q: "Quy tắc vàng về chẩn đoán nguyên nhân Siêu vi và Chẩn đoán phân biệt của Thầy Đạt?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Siêu vi là chẩn đoán LOẠI TRỪ:</b> Chỉ nghĩ Siêu vi khi KHÔNG có cả 5 dấu hiệu vi khuẩn.</li><li>Khi có <b>3 dấu hiệu đầu</b> (Tiêu nhầy máu, Nước vo gạo, Vẻ mặt nhiễm trùng): <b>TUYỆT ĐỐI KHÔNG chẩn đoán phân biệt với Siêu vi</b>.</li></ul>",
+        pearl: "🚫 Có 3 dấu hiệu đầu mà chẩn đoán phân biệt với siêu vi là SAI!"
+      },
+      {
+        id: 7, cat: "Nguyên nhân & Chẩn đoán",
+        q: "Khi trẻ có tiêu nhầy máu, bắt buộc phải chẩn đoán phân biệt với 2 bệnh nào?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Lồng ruột:</b> Nếu có 1 trong 4 dấu hiệu (tiêu máu, đau bụng/khóc thét cơn, ói nhiều, sờ khối lồng) → <b>Siêu âm bụng ngay</b>.</li><li><b>Dị ứng đạm sữa bò:</b> Trẻ &lt; 1 tuổi, tiêu máu kéo dài hoặc tái đi tái lại ≥ 3 lần.</li></ul>",
+        pearl: "💡 Luôn loại trừ ngoại khoa trước khi yên tâm điều trị nội khoa."
+      },
+      {
+        id: 8, cat: "Nguyên nhân & Chẩn đoán",
+        q: "Công thức viết Chẩn đoán đầy đủ 5 thành phần cho ca Tiêu chảy cấp?",
+        a: "<p class='font-medium'>[Tên bệnh + Ngày thứ] – [Nguyên nhân] – [Phân độ mất nước] – [Có/Không nguy cơ thất bại đường uống] – [Biến chứng] – [Bệnh kèm]</p><p class='text-xs text-[var(--muted-foreground)] mt-1'>5 nguy cơ thất bại đường uống: Tiêu nhiều; Tiêu nhiều khi uống ORS; Ói nhiều; Ăn uống kém; Trướng bụng/liệt ruột.</p>",
+        pearl: "💡 Đầy đủ từng vế giúp quyết định ngay nơi nằm và chỉ định truyền dịch."
+      },
+      {
+        id: 9, cat: "Cận lâm sàng",
+        q: "2 xét nghiệm bắt buộc khi trẻ Tiêu chảy cấp có chỉ định nhập viện và ngưỡng bất thường của Soi phân?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Công thức máu (CTM)</b> và <b>Soi phân</b>: Bắt buộc cho MỌI trẻ TCC nhập viện.</li><li><b>Soi phân bất thường khi:</b> Hồng cầu <b>≥ 1+</b> và/hoặc Bạch cầu <b>≥ 2+</b>.</li></ul>",
+        pearl: "💡 Không có khái niệm 'xét nghiệm thường quy' — mỗi chỉ định phải có lý do."
+      },
+      {
+        id: 10, cat: "Cận lâm sàng",
+        q: "Ở Khoa Tiêu hóa, giá trị CRP bao nhiêu mới tính là tăng nghĩ do vi khuẩn?",
+        a: "<p class='text-base font-bold text-[var(--primary)]'>CRP &gt; 40 mg/L</p><p>Chỉ định CRP khi trẻ có sốt nghi vi khuẩn. Không dùng mốc 10 mg/L như một số chuyên khoa khác.</p>",
+        pearl: "⚠️ Mốc vàng khoa Tiêu hóa: CRP > 40 mg/L!"
+      },
+      {
+        id: 11, cat: "Cận lâm sàng",
+        q: "Khi nào chỉ định Ion đồ, Khí máu động mạch và Siêu âm bụng?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Urê, Creatinine, Ion đồ:</b> Nặng; hoặc gợi ý (tiểu ít, trướng bụng, yếu cơ); hoặc Có mất nước; hoặc Có nguy cơ thất bại đường uống.</li><li><b>Khí máu ĐM:</b> Nặng; hoặc thở Kussmaul; hoặc Có mất nước VÀ Có nguy cơ thất bại đường uống.</li><li><b>Siêu âm bụng:</b> Có 1/4 dấu hiệu lồng ruột hoặc nghi viêm ruột thừa.</li></ul>",
+        pearl: "💡 Siêu âm thấy quai ruột nhiều dịch, nhiều hơi là BÌNH THƯỜNG trong TCC."
+      },
+      {
+        id: 12, cat: "Điều trị & CCĐ",
+        q: "3 chỉ định bắt buộc truyền dịch và cho trẻ nằm tại Khoa Cấp Cứu?",
+        a: "<ol class='list-decimal pl-4 space-y-1'><li>Bệnh nhân <b>NẶNG</b> (Sốc, Mất nước nặng).</li><li><b>Có mất nước VÀ Có nguy cơ thất bại đường uống</b>.</li><li><b>Có biến chứng cần truyền dịch</b> (Toan chuyển hóa, Rối loạn điện giải nặng).</li></ol>",
+        pearl: "💡 Nếu có mất nước nhưng KHÔNG có nguy cơ thất bại đường uống → Nằm phòng ngoài, uống ORS."
+      },
+      {
+        id: 13, cat: "Điều trị & CCĐ",
+        q: "Dịch truyền ưu tiên trong TCC là gì? Chống chỉ định DUY NHẤT của nó là gì?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Ưu tiên:</b> <b>Lactated Ringer</b> (vì TCC hay hạ Kali máu, LR có sẵn 4 mEq/L K⁺).</li><li><b>Chống chỉ định DUY NHẤT:</b> <b>VÔ NIỆU</b> (nguy cơ ứ Kali gây ngừng tim).</li><li><b>Thay thế khi vô niệu:</b> Chuyển sang <b>NaCl 0,9%</b> cho đến khi có nước tiểu lại.</li></ul>",
+        pearl: "🚨 Bẫy kinh điển: Thấy tã khô/vô niệu → GẠCH BỎ Lactated Ringer ngay!"
+      },
+      {
+        id: 14, cat: "Điều trị & CCĐ",
+        q: "Tốc độ bù dịch Phác đồ B, Phác đồ C và Liều chống sốc TCC?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Phác đồ B:</b> <b>75 ml/kg</b> trong 4 giờ (uống ORS hoặc truyền nếu thất bại đường uống).</li><li><b>Phác đồ C:</b> <b>100 ml/kg</b> trong 3 – 6 giờ (Truyền TM: &lt; 12th truyền 30ml/kg trong 1h + 70ml/kg trong 5h; ≥ 12th truyền 30ml/kg trong 30p + 70ml/kg trong 2,5h).</li><li><b>Chống sốc TCC:</b> Luôn là <b>20 ml/kg trong 15 phút</b>.</li></ul>",
+        pearl: "💡 Chống sốc 20 ml/kg/15 phút áp dụng cho cả sốc giảm thể tích và sốc nhiễm trùng."
+      },
+      {
+        id: 15, cat: "Điều trị & CCĐ",
+        q: "Liều Kẽm (ZinC) bắt buộc cho mọi ca Tiêu chảy cấp là bao nhiêu?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li>Trẻ <b>&lt; 6 tháng:</b> <b>10 mg/ngày</b> × 14 ngày.</li><li>Trẻ <b>≥ 6 tháng:</b> <b>20 mg/ngày</b> × 14 ngày.</li><li><b>Thời điểm uống:</b> Uống <b>lúc đói</b>, duy trì đủ 14 ngày kể cả khi đã hết tiêu chảy.</li></ul>",
+        pearl: "💡 Kẽm giúp phục hồi niêm mạc ruột và giảm nguy cơ tái phát trong 3 tháng tới."
+      },
+      {
+        id: 16, cat: "Điều trị & CCĐ",
+        q: "Chống chỉ định tuyệt đối của Ondansetron, Diosmectide (Smecta) và Loperamide?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Ondansetron:</b> CCĐ tuyệt đối khi trẻ <b>CÓ MẤT NƯỚC</b> hoặc <b>RỐI LOẠN ĐIỆN GIẢI</b> (Hạ K, Hạ Mg). Làm tăng phân lỏng.</li><li><b>Diosmectide (Smecta):</b> CCĐ cho trẻ <b>&lt; 2 tuổi</b> (nguy cơ nhiễm độc chì) VÀ <b>TIÊU MÁU ĐẠI THỂ</b>.</li><li><b>Loperamide:</b> Cấm dùng vì gây liệt ruột, giữ độc tố.</li></ul>",
+        pearl: "🚨 Học thuộc lòng 2 bộ CCĐ của Ondansetron và Smecta!"
+      },
+      {
+        id: 17, cat: "Điều trị & CCĐ",
+        q: "Nguyên tắc dùng Kháng sinh, Bù toan và Đổi sữa Lactose-free trong TCC?",
+        a: "<ul class='list-disc pl-4 space-y-1'><li><b>Kháng sinh:</b> TCC siêu vi TUYỆT ĐỐI KHÔNG dùng. Nghĩ vi khuẩn: Ciprofloxacin 30mg/kg/ngày (3-5 ngày) hoặc Azithromycin 10mg/kg/ngày (5 ngày) hoặc Ceftriaxone 80-100mg/kg/ngày nếu Nặng. Đánh giá sau 48–72h.</li><li><b>Bù toan:</b> Chỉ bù khi pH &lt; 7,2 hoặc HCO₃⁻ &lt; 15 mEq/L.</li><li><b>Dinh dưỡng:</b> Ăn 6 bữa/ngày, <b>KHÔNG đổi sữa Lactose-free thường quy</b> nếu tiêu lỏng &lt; 7 ngày.</li></ul>",
+        pearl: "💡 Chỉ bù Kali/Natri tĩnh mạch khi có triệu chứng VÀ K⁺ < 2 mmol/L hoặc Na⁺ < 120 mmol/L."
+      }
+    ];
+
+    const categories = ["Tất cả", ...new Set(ALL_CARDS.map(c => c.cat))];
+    let currentCat = "Tất cả";
+    let deck = [...ALL_CARDS];
+    let idx = 0;
+    let isFlipped = false;
+    const statusMap = {}; // id -> 'mastered' | 'review'
+
+    function renderFilters() {
+      const el = document.getElementById("filters");
+      el.innerHTML = categories.map(cat => {
+        const active = cat === currentCat;
+        return `<button onclick="setCategory('${cat}')" class="px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+          active
+            ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+            : "bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-85"
+        }">${cat}</button>`;
+      }).join("");
+    }
+
+    function setCategory(cat) {
+      currentCat = cat;
+      deck = cat === "Tất cả" ? [...ALL_CARDS] : ALL_CARDS.filter(c => c.cat === cat);
+      idx = 0;
+      isFlipped = false;
+      renderFilters();
+      renderCard();
+    }
+
+    function renderCard() {
+      const card = deck[idx];
+      const inner = document.getElementById("cardInner");
+      inner.classList.toggle("rotate-y-180", isFlipped);
+
+      document.getElementById("frontCategory").textContent = card.cat;
+      document.getElementById("frontText").textContent = card.q;
+      document.getElementById("backText").innerHTML = card.a;
+      document.getElementById("backPearl").textContent = card.pearl;
+
+      const st = statusMap[card.id];
+      const statusEl = document.getElementById("cardStatusFront");
+      if (st === "mastered") {
+        statusEl.textContent = "✓ Đã thuộc";
+        statusEl.className = "text-xs font-medium text-[var(--success)]";
+      } else if (st === "review") {
+        statusEl.textContent = "↻ Cần ôn lại";
+        statusEl.className = "text-xs font-medium text-[var(--warning)]";
+      } else {
+        statusEl.textContent = "Chạm để lật ↻";
+        statusEl.className = "text-xs text-[var(--muted-foreground)]";
+      }
+
+      document.getElementById("progressText").textContent = `${idx + 1} / ${deck.length}`;
+      const mastered = Object.values(statusMap).filter(v => v === "mastered").length;
+      document.getElementById("masteredCount").textContent = `${mastered}/${ALL_CARDS.length} thuộc`;
+    }
+
+    function flipCard() {
+      isFlipped = !isFlipped;
+      document.getElementById("cardInner").classList.toggle("rotate-y-180", isFlipped);
+    }
+
+    function nextCard() {
+      idx = (idx + 1) % deck.length;
+      isFlipped = false;
+      renderCard();
+    }
+
+    function prevCard() {
+      idx = (idx - 1 + deck.length) % deck.length;
+      isFlipped = false;
+      renderCard();
+    }
+
+    function shuffleCards() {
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      idx = 0;
+      isFlipped = false;
+      renderCard();
+    }
+
+    function markCard(state) {
+      statusMap[deck[idx].id] = state;
+      nextCard();
+    }
+
+    renderFilters();
+    renderCard();
+  </script>
+</body>
+</html>
